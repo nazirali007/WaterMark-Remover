@@ -2,38 +2,166 @@
 @tailwind components;
 @tailwind utilities;
 
+:root {
+  --bg: #08060f;
+  --fg: #f5f5f5;
+  --brand-1: #d946ef;
+  --brand-2: #f43f5e;
+  --brand-3: #fbbf24;
+  --ring: 236 72 153;
+}
+
 html, body {
   min-height: 100vh;
-  background: #0a0a1a;
-  color: #f5f5f5;
+  background: var(--bg);
+  color: var(--fg);
   -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+  -webkit-tap-highlight-color: transparent;
+  overflow-x: hidden;
 }
 
-.glass {
-  background: rgba(255, 255, 255, 0.06);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
-  border: 1px solid rgba(255, 255, 255, 0.1);
+html { scroll-behavior: smooth; }
+
+/* Prevent iOS auto-zoom on input focus (16px minimum) */
+input, select, textarea { font-size: 16px; }
+@media (min-width: 640px) {
+  input, select, textarea { font-size: inherit; }
 }
 
-.btn-primary {
-  @apply inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl font-semibold text-white
-         bg-gradient-to-r from-fuchsia-500 via-pink-500 to-rose-500
-         shadow-lg shadow-pink-500/30 hover:shadow-pink-500/50
-         hover:scale-[1.02] active:scale-[0.98] transition-all duration-200
-         disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:scale-100;
+* { scrollbar-width: thin; scrollbar-color: rgba(255,255,255,.18) transparent; }
+*::-webkit-scrollbar { width: 10px; height: 10px; }
+*::-webkit-scrollbar-thumb { background: rgba(255,255,255,.14); border-radius: 999px; }
+*::-webkit-scrollbar-thumb:hover { background: rgba(255,255,255,.24); }
+
+::selection { background: rgba(217, 70, 239, 0.35); color: #fff; }
+
+:focus-visible {
+  outline: 2px solid rgb(var(--ring) / 1);
+  outline-offset: 2px;
+  border-radius: 6px;
 }
 
-.btn-ghost {
-  @apply inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl font-medium
-         bg-white/5 border border-white/10 text-white
-         hover:bg-white/10 transition-all duration-200
-         disabled:opacity-50 disabled:cursor-not-allowed;
+@layer components {
+  .glass {
+    position: relative;
+    background: linear-gradient(180deg, rgba(255,255,255,0.07), rgba(255,255,255,0.03));
+    backdrop-filter: blur(16px) saturate(140%);
+    -webkit-backdrop-filter: blur(16px) saturate(140%);
+    border: 1px solid rgba(255, 255, 255, 0.10);
+    box-shadow:
+      0 1px 0 rgba(255,255,255,0.06) inset,
+      0 10px 40px -20px rgba(0,0,0,0.6);
+  }
+
+  .glass-hover {
+    transition: background .25s ease, border-color .25s ease, transform .25s ease;
+  }
+  .glass-hover:hover {
+    background: linear-gradient(180deg, rgba(255,255,255,0.10), rgba(255,255,255,0.04));
+    border-color: rgba(255,255,255,0.18);
+  }
+
+  .btn-primary {
+    @apply relative inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl font-semibold text-white
+           bg-gradient-to-r from-fuchsia-500 via-pink-500 to-rose-500
+           shadow-lg shadow-pink-500/30 hover:shadow-pink-500/50
+           hover:scale-[1.02] active:scale-[0.98] transition-all duration-200
+           disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:scale-100;
+  }
+  .btn-primary::after {
+    content: "";
+    position: absolute; inset: 0;
+    border-radius: inherit;
+    background: linear-gradient(120deg, transparent 30%, rgba(255,255,255,.28) 50%, transparent 70%);
+    transform: translateX(-120%);
+    transition: transform .6s ease;
+    pointer-events: none;
+    mix-blend-mode: overlay;
+  }
+  .btn-primary:hover::after { transform: translateX(120%); }
+
+  .btn-ghost {
+    @apply inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl font-medium
+           bg-white/5 border border-white/10 text-white
+           hover:bg-white/10 hover:border-white/20 transition-all duration-200
+           disabled:opacity-50 disabled:cursor-not-allowed;
+  }
+
+  .btn-danger {
+    @apply inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl font-medium
+           bg-rose-500/15 border border-rose-400/30 text-rose-200
+           hover:bg-rose-500/25 hover:border-rose-400/50 transition-all duration-200
+           disabled:opacity-50 disabled:cursor-not-allowed;
+  }
+
+  .chip {
+    @apply inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-medium
+           bg-white/[0.08] border border-white/10 text-white/80;
+  }
+
+  .mode-card {
+    @apply relative rounded-2xl p-4 text-left border transition-all duration-200
+           hover:-translate-y-0.5;
+  }
+  .mode-card-active {
+    @apply border-fuchsia-400/70 bg-fuchsia-400/10 shadow-lg shadow-fuchsia-500/10;
+  }
+  .mode-card-idle {
+    @apply border-white/10 bg-white/5 hover:bg-white/10 hover:border-white/20;
+  }
+
+  .label-badge {
+    @apply inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-semibold uppercase tracking-wider
+           bg-white/[0.08] border border-white/[0.12] text-white/80;
+  }
 }
 
 .bg-aurora {
-  background: radial-gradient(1200px 600px at 10% 0%, rgba(168, 85, 247, 0.25), transparent 60%),
-              radial-gradient(900px 500px at 90% 20%, rgba(236, 72, 153, 0.22), transparent 60%),
-              radial-gradient(800px 600px at 50% 100%, rgba(59, 130, 246, 0.20), transparent 60%),
-              #0a0a1a;
+  background:
+    radial-gradient(1200px 600px at 10% -10%, rgba(168, 85, 247, 0.28), transparent 60%),
+    radial-gradient(900px 500px at 90% 10%, rgba(236, 72, 153, 0.22), transparent 60%),
+    radial-gradient(800px 600px at 50% 110%, rgba(59, 130, 246, 0.18), transparent 60%),
+    #08060f;
+  background-attachment: fixed;
+}
+
+/* Sparkle/shimmer for loading progress */
+.shimmer {
+  background: linear-gradient(
+    90deg,
+    rgba(255,255,255,0.02) 0%,
+    rgba(255,255,255,0.12) 50%,
+    rgba(255,255,255,0.02) 100%
+  );
+  background-size: 200% 100%;
+  animation: shimmer 1.6s linear infinite;
+}
+@keyframes shimmer {
+  from { background-position: 200% 0; }
+  to   { background-position: -200% 0; }
+}
+
+/* Soft entrance for sections */
+.fade-up { animation: fadeUp .5s ease-out both; }
+@keyframes fadeUp {
+  from { opacity: 0; transform: translateY(6px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+/* Dashed halo for dropzone */
+.dropzone-halo {
+  background-image:
+    radial-gradient(80% 100% at 50% 0%, rgba(217, 70, 239, 0.12), transparent 60%),
+    radial-gradient(70% 100% at 50% 100%, rgba(244, 63, 94, 0.10), transparent 60%);
+}
+
+/* Respect reduced motion */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
 }
