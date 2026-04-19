@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { fetchFile } from "@ffmpeg/util";
 import ActionBar from "./watermark/ActionBar";
 import DropZone from "./watermark/DropZone";
@@ -9,9 +9,30 @@ import ModeSelector from "./watermark/ModeSelector";
 import ProgressBar from "./watermark/ProgressBar";
 import RectInfo from "./watermark/RectInfo";
 import ResultPreview from "./watermark/ResultPreview";
+import Toast, { ToastData, ToastKind } from "./watermark/Toast";
 import { buildAreaFilterComplex } from "./watermark/filters";
 import { Dims, MediaKind, Mode, Rect } from "./watermark/types";
 import { useFfmpeg } from "./watermark/useFfmpeg";
+
+const MAX_FILE_MB = 500;
+
+function friendlyError(err: unknown, mediaKind: MediaKind): string {
+  const raw = err instanceof Error ? err.message : String(err);
+  const low = raw.toLowerCase();
+  if (low.includes("sharedarraybuffer"))
+    return "Your browser blocked the processor. Please reload the page and try again.";
+  if (low.includes("out of memory") || low.includes("memory"))
+    return "This file is too large for your device. Try a smaller or shorter file.";
+  if (low.includes("invalid data") || low.includes("moov"))
+    return "We couldn't read this file. It may be corrupted or in an unsupported format.";
+  if (low.includes("no such file"))
+    return "Something went wrong loading your file. Please try again.";
+  if (low.includes("aborted") || low.includes("cancelled"))
+    return "Processing was cancelled.";
+  return mediaKind === "image"
+    ? "We couldn't process this image. Please try another file."
+    : "We couldn't process this video. Please try another file.";
+}
 
 export default function VideoWatermarkRemover() {
   const [file, setFile] = useState<File | null>(null);
@@ -24,6 +45,14 @@ export default function VideoWatermarkRemover() {
   const [processing, setProcessing] = useState(false);
   const [rects, setRects] = useState<Rect[]>([]);
   const [videoDims, setVideoDims] = useState<Dims | null>(null);
+  const [toasts, setToasts] = useState<ToastData[]>([]);
+
+  const pushToast = useCallback((kind: ToastKind, message: string) => {
+    setToasts((prev) => [...prev, { id: Date.now() + Math.random(), kind, message }]);
+  }, []);
+  const dismissToast = useCallback((id: number) => {
+    setToasts((prev) => prev.filter((t) => t.id !== id));
+  }, []);
 
   const { load, terminate, loading, resetLog, getLogTail, logBufRef } =
     useFfmpeg({
@@ -33,11 +62,27 @@ export default function VideoWatermarkRemover() {
 
   const onFile = (f: File | null) => {
     if (!f) return;
+    const isImage = f.type.startsWith("image/");
+    const isVideo = f.type.startsWith("video/");
+    if (!isImage && !isVideo) {
+      pushToast(
+        "error",
+        "Unsupported file. Please upload a video (MP4, MOV, WebM, MKV) or image (PNG, JPG, WebP)."
+      );
+      return;
+    }
+    if (f.size > MAX_FILE_MB * 1024 * 1024) {
+      pushToast(
+        "error",
+        `This file is too large. Please keep it under ${MAX_FILE_MB} MB.`
+      );
+      return;
+    }
     setFile(f);
     setOutputUrl("");
     setRects([]);
     setProgress(0);
-    setMediaKind(f.type.startsWith("image/") ? "image" : "video");
+    setMediaKind(isImage ? "image" : "video");
     setVideoUrl(URL.createObjectURL(f));
   };
 
@@ -62,7 +107,11 @@ export default function VideoWatermarkRemover() {
       let fc = "";
       if (mode === "area") {
         if (!rects.length || !videoDims) {
-          setStatus("Draw at least one box over the watermark first.");
+          pushToast(
+            "error",
+            "Please draw at least one box over the watermark before removing."
+          );
+          setStatus("");
           setProcessing(false);
           return;
         }
@@ -70,7 +119,9 @@ export default function VideoWatermarkRemover() {
         fc = buildAreaFilterComplex(
           rects,
           videoDims,
-          mediaKind === "video" ? "hqdn3d=1.5:1.5:4:4" : undefined
+          mediaKind === "video"
+            ? "hqdn3d=3:2:6:6,unsharp=3:3:0.4:3:3:0.0"
+            : "smartblur=lr=1.0:ls=-0.4:lt=10"
         );
       } else {
         vf = "hqdn3d=8:6:12:12,unsharp=5:5:0.8:5:5:0.0";
@@ -118,10 +169,17 @@ export default function VideoWatermarkRemover() {
       setOutputUrl(URL.createObjectURL(blob));
       setProgress(1);
       setStatus("Done!");
+      pushToast(
+        "success",
+        mediaKind === "image"
+          ? "Your image is ready. You can preview and download it below."
+          : "Your video is ready. You can preview and download it below."
+      );
     } catch (err) {
       console.error(err);
-      const msg = err instanceof Error ? err.message : String(err);
-      setStatus(`Failed: ${msg.slice(0, 140)}`);
+      const message = friendlyError(err, mediaKind);
+      setStatus(message);
+      pushToast("error", message);
     } finally {
       setProcessing(false);
     }
@@ -133,6 +191,7 @@ export default function VideoWatermarkRemover() {
     setProcessing(false);
     setProgress(0);
     setStatus("Cancelled.");
+    pushToast("info", "Processing cancelled.");
   };
 
   useEffect(() => {
@@ -209,6 +268,8 @@ export default function VideoWatermarkRemover() {
           {outputUrl && <ResultPreview url={outputUrl} mediaKind={mediaKind} />}
         </div>
       )}
+
+      <Toast toasts={toasts} onDismiss={dismissToast} />
     </div>
   );
 }
