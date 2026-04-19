@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Dims, MediaKind, MIN_RECT, Mode, Rect } from "./types";
 
 type Props = {
@@ -12,6 +12,8 @@ type Props = {
   onDimsChange: (dims: Dims) => void;
 };
 
+type Box = { left: number; top: number; width: number; height: number };
+
 export default function MediaPreview({
   src,
   mediaKind,
@@ -21,14 +23,58 @@ export default function MediaPreview({
   onDimsChange,
 }: Props) {
   const elRef = useRef<HTMLVideoElement & HTMLImageElement>(null);
+  const contRef = useRef<HTMLDivElement>(null);
   const [draft, setDraft] = useState<Rect | null>(null);
   const [dragStart, setDragStart] = useState<{ x: number; y: number } | null>(
     null
   );
+  const [contentBox, setContentBox] = useState<Box>({
+    left: 0,
+    top: 0,
+    width: 0,
+    height: 0,
+  });
+
+  const measureContent = () => {
+    const el = elRef.current;
+    const cont = contRef.current;
+    if (!el || !cont) return;
+    const contR = cont.getBoundingClientRect();
+    const nw =
+      (el as HTMLVideoElement).videoWidth ||
+      (el as HTMLImageElement).naturalWidth;
+    const nh =
+      (el as HTMLVideoElement).videoHeight ||
+      (el as HTMLImageElement).naturalHeight;
+    if (!nw || !nh || !contR.width || !contR.height) return;
+    const contAspect = contR.width / contR.height;
+    const mediaAspect = nw / nh;
+    let width = contR.width;
+    let height = contR.height;
+    let left = 0;
+    let top = 0;
+    if (mediaAspect > contAspect) {
+      height = contR.width / mediaAspect;
+      top = (contR.height - height) / 2;
+    } else {
+      width = contR.height * mediaAspect;
+      left = (contR.width - width) / 2;
+    }
+    setContentBox({ left, top, width, height });
+  };
+
+  useEffect(() => {
+    measureContent();
+    const cont = contRef.current;
+    if (!cont) return;
+    const ro = new ResizeObserver(measureContent);
+    ro.observe(cont);
+    return () => ro.disconnect();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const getPoint = (e: React.PointerEvent) => {
-    const el = elRef.current!;
-    const r = el.getBoundingClientRect();
+    const r = (e.currentTarget as HTMLDivElement).getBoundingClientRect();
     return {
       x: Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)),
       y: Math.max(0, Math.min(1, (e.clientY - r.top) / r.height)),
@@ -67,7 +113,10 @@ export default function MediaPreview({
   };
 
   return (
-    <div className="relative rounded-2xl overflow-hidden bg-black aspect-video">
+    <div
+      ref={contRef}
+      className="relative rounded-2xl overflow-hidden bg-black aspect-video"
+    >
       {mediaKind === "video" ? (
         <video
           ref={elRef}
@@ -75,6 +124,7 @@ export default function MediaPreview({
           onLoadedMetadata={(e) => {
             const v = e.currentTarget;
             onDimsChange({ w: v.videoWidth, h: v.videoHeight });
+            measureContent();
           }}
           controls
           className="absolute inset-0 w-full h-full object-contain"
@@ -88,6 +138,7 @@ export default function MediaPreview({
           onLoad={(e) => {
             const img = e.currentTarget;
             onDimsChange({ w: img.naturalWidth, h: img.naturalHeight });
+            measureContent();
           }}
           className="absolute inset-0 w-full h-full object-contain"
         />
@@ -96,10 +147,16 @@ export default function MediaPreview({
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
         onPointerUp={onPointerUp}
-        style={mediaKind === "video" ? { bottom: "56px" } : undefined}
-        className={`absolute left-0 right-0 top-0 ${
-          mediaKind === "image" ? "bottom-0" : ""
-        } ${mode === "area" ? "cursor-crosshair" : "pointer-events-none"}`}
+        style={{
+          position: "absolute",
+          left: contentBox.left,
+          top: contentBox.top,
+          width: contentBox.width,
+          height: contentBox.height,
+        }}
+        className={`${
+          mode === "area" ? "cursor-crosshair" : "pointer-events-none"
+        }`}
       >
         {mode === "area" &&
           rects.map((r, i) => (

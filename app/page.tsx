@@ -230,7 +230,7 @@ export default function Home() {
               Frequently asked questions
             </h2>
           </div>
-          <div className="space-y-3 max-w-3xl mx-auto">
+          <div className="space-y-3 mx-auto">
             {faqs.map((f) => (
               <details
                 key={f.q}
